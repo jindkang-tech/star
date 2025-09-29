@@ -1,0 +1,147 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>STAR Library</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #0b1020; color: #e6e9ef; }
+      .container { max-width: 1000px; margin: 0 auto; display: grid; gap: 24px; }
+      header { display: flex; align-items: baseline; justify-content: space-between; }
+      h1 { font-size: 24px; margin: 0; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      .card { background: #121831; border: 1px solid #1d274a; border-radius: 12px; padding: 16px; }
+      h2 { font-size: 18px; margin: 0 0 12px 0; }
+      ul { list-style: none; padding: 0; margin: 0; }
+      li { display: flex; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid #1d274a; }
+      li:last-child { border-bottom: none; }
+      .muted { color: #9aa3b2; }
+      .stat { font-size: 32px; font-weight: 700; }
+      .row { display: flex; gap: 16px; align-items: center; }
+      a { color: #8bb4ff; }
+    </style>
+    <script>
+      function loadScriptsSequentially(urls, onDone) {
+        const loadAt = (index) => {
+          if (index >= urls.length) { onDone && onDone(); return; }
+          const tag = document.createElement('script');
+          tag.src = urls[index];
+          tag.onload = () => loadAt(index + 1);
+          tag.onerror = () => {
+            const root = document.getElementById('root');
+            if (root) root.innerText = 'Failed to load ' + urls[index];
+          };
+          document.head.appendChild(tag);
+        };
+        loadAt(0);
+      }
+
+      let e;
+      const apiBase = (location.search.match(/api=([^&]+)/)?.[1] || '').trim() || 'http://127.0.0.1:8000';
+
+      function useFetch(url, deps=[]) {
+        const [data, setData] = React.useState(null);
+        const [loading, setLoading] = React.useState(true);
+        const [error, setError] = React.useState(null);
+        React.useEffect(() => {
+          let cancelled = false;
+          setLoading(true);
+          fetch(url)
+            .then(r => { if (!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+            .then(j => { if (!cancelled) { setData(j); setError(null); } })
+            .catch(err => { if (!cancelled) setError(err); })
+            .finally(() => { if (!cancelled) setLoading(false); });
+          return () => { cancelled = true; };
+        }, deps);
+        return { data, loading, error };
+      }
+
+      function BookList() {
+        const { data, loading, error } = useFetch(`${apiBase}/stats/popular-books?limit=10`, [apiBase]);
+        if (loading) return e('div', {className:'card'}, 'Loading books...');
+        if (error) return e('div', {className:'card'}, 'Error loading books');
+        return e('div', {className:'card'}, [
+          e('h2', {key:'h'}, 'Most Popular Books'),
+          e('ul', {key:'u'}, (data||[]).map((b) => e('li', {key:b.id}, [
+            e('span', null, b.title),
+            e('span', {className:'muted'}, b.author_name)
+          ])))
+        ]);
+      }
+
+      function Dashboard() {
+        const { data, loading, error } = useFetch(`${apiBase}/stats/user-stats`, [apiBase]);
+        const { data: popular, loading: lp, error: ep } = useFetch(`${apiBase}/stats/most-popular-author`, [apiBase]);
+        if (loading || lp) return e('div', {className:'card'}, 'Loading stats...');
+        if (error || ep) return e('div', {className:'card'}, 'Error loading stats');
+        return e('div', {className:'grid'}, [
+          e('div', {className:'card', key:'total'}, [
+            e('h2', null, 'Your Total Books Read'),
+            e('div', {className:'stat'}, data?.total_books_read ?? 0),
+            e('div', {className:'muted'}, 'Assuming first reader as signed-in'),
+          ]),
+          e('div', {className:'card', key:'popular'}, [
+            e('h2', null, 'Most Popular Author'),
+            e('div', {className:'row'}, [
+              e('div', {className:'stat'}, popular?.author_name || ''),
+            ]),
+            e('div', {className:'muted'}, `Total readers: ${popular?.total_readers ?? 0}`),
+          ]),
+          e('div', {className:'card', key:'top3'}, [
+            e('h2', null, 'Your Top 3 Authors'),
+            e('ul', null, (data?.top_authors||[]).map((a) => e('li', {key:a.author_id}, [
+              e('span', null, a.author_name),
+              e('span', {className:'muted'}, `${a.total_readers} books`)
+            ])))
+          ])
+        ]);
+      }
+
+      function App() {
+        return e('div', {className:'container'}, [
+          e('header', {key:'h'}, [
+            e('h1', null, 'STAR Library'),
+            e('a', {href: `${apiBase}/`, target:'_blank', rel:'noreferrer'}, 'Open API')
+          ]),
+          e(BookList, {key:'books'}),
+          e(Dashboard, {key:'dash'})
+        ]);
+      }
+
+      const boot = () => {
+        try {
+          if (!window.React || !window.ReactDOM) {
+            throw new Error('React libraries not loaded');
+          }
+          e = React.createElement;
+          const rootEl = document.getElementById('root');
+          if (!rootEl) throw new Error('Missing #root element');
+          ReactDOM.createRoot(rootEl).render(e(App));
+        } catch (err) {
+          const root = document.getElementById('root');
+          if (root) {
+            root.innerText = 'Failed to load UI: ' + (err && err.message ? err.message : 'Unknown error');
+          }
+          console.error(err);
+        }
+      };
+
+      const start = () => {
+        if (!window.React || !window.ReactDOM) {
+          loadScriptsSequentially(['/vendor/react.production.min.js?v=4', '/vendor/react-dom.production.min.js?v=4'], boot);
+        } else {
+          boot();
+        }
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+      } else {
+        start();
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
