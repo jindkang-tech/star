@@ -1,8 +1,14 @@
-﻿from sqlalchemy.orm import Session
+﻿"""Database seeding to populate demo authors, books and reading relations."""
+
+from sqlalchemy.orm import Session
 from . import models
 
 
 def seed_database(db: Session) -> None:
+    """Populate the database with demo data if it's empty.
+
+    The function is idempotent: if at least one author exists, it does nothing.
+    """
     if db.query(models.Author).first():
         return
 
@@ -43,6 +49,7 @@ def seed_database(db: Session) -> None:
     db.flush()
 
     def read(reader, titles):
+        """Associate a set of book titles as read by the given reader."""
         for t in titles:
             book = next(b for b in books if b.title == t)
             reader.books.append(book)

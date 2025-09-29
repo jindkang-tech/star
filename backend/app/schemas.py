@@ -1,4 +1,10 @@
-﻿from pydantic import BaseModel
+﻿"""Pydantic schemas that define the API contract.
+
+Separate Create/Base vs Read models so we control what fields are writable and
+what fields are returned from the API.
+"""
+
+from pydantic import BaseModel
 from typing import List, Optional
 
 class AuthorBase(BaseModel):

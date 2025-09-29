@@ -1,10 +1,16 @@
-﻿from fastapi import FastAPI
+﻿"""FastAPI application factory and router registration.
+
+Creates tables on import and seeds demo data on startup.
+"""
+
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, SessionLocal
 from . import models
 from .routers import authors, books, readers, stats
 from .seed import seed_database
 
+# Ensure tables exist. For real projects prefer Alembic migrations.
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="STAR Library API")
@@ -19,6 +25,7 @@ app.add_middleware(
 
 @app.on_event("startup")
 def on_startup():
+    """Seed the database with demo data if empty."""
     db = SessionLocal()
     try:
         seed_database(db)

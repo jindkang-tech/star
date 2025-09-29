@@ -1,4 +1,10 @@
-﻿from typing import List
+﻿"""Aggregated statistics endpoints.
+
+This router exposes read-only analytics such as most popular books and
+authors, and per-user stats (using the first reader as the demo user).
+"""
+
+from typing import List
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, distinct
 from sqlalchemy.orm import Session
@@ -9,6 +15,7 @@ router = APIRouter()
 
 
 def get_db():
+    """Dependency that yields a DB session and closes it afterwards."""
     db = SessionLocal()
     try:
         yield db
@@ -17,6 +24,7 @@ def get_db():
 
 @router.get("/popular-books", response_model=List[schemas.BookWithAuthor])
 def popular_books(limit: int = 10, db: Session = Depends(get_db)):
+    """Return top books by number of distinct readers."""
     q = (
         db.query(
             models.Book.id,
@@ -35,6 +43,7 @@ def popular_books(limit: int = 10, db: Session = Depends(get_db)):
 
 @router.get("/most-popular-author", response_model=schemas.PopularAuthor)
 def most_popular_author(db: Session = Depends(get_db)):
+    """Return the author with the highest number of distinct readers."""
     q = (
         db.query(
             models.Author.id.label("author_id"),
@@ -52,6 +61,7 @@ def most_popular_author(db: Session = Depends(get_db)):
 
 @router.get("/user-stats", response_model=schemas.UserStats)
 def user_stats(db: Session = Depends(get_db)):
+    """Return stats for the first reader as a demo user."""
     user = db.query(models.Reader).order_by(models.Reader.id.asc()).first()
     if not user:
         return schemas.UserStats(total_books_read=0, top_authors=[])

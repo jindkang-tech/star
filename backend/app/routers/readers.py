@@ -1,4 +1,6 @@
-﻿from typing import List
+﻿"""CRUD endpoints for `Reader` resources."""
+
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from ..database import SessionLocal
@@ -8,6 +10,7 @@ router = APIRouter()
 
 
 def get_db():
+    """Dependency that yields and disposes a DB session."""
     db = SessionLocal()
     try:
         yield db
